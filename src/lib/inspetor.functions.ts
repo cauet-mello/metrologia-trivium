@@ -35,7 +35,17 @@ async function exigirInspetor(): Promise<string> {
   const session = await useSession<InspetorSession>(sessionConfig());
   if (!session.data.inspetorId || !session.data.nome)
     throw new Error("Área restrita ao inspetor. Informe sua senha.");
-  return session.data.nome;
+  const db = await admin();
+  const { data: atual } = await db
+    .from("inspetores")
+    .select("id, nome, ativo")
+    .eq("id", session.data.inspetorId)
+    .maybeSingle();
+  if (!atual || !atual.ativo) {
+    await session.clear();
+    throw new Error("Área restrita ao inspetor. Informe sua senha.");
+  }
+  return atual.nome;
 }
 
 async function admin() {
