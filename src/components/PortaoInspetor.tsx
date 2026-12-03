@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 
 import {
   entrarInspetor,
-  listarInspetoresLogin,
   sairInspetor,
   statusInspetor,
 } from "@/lib/inspetor.functions";
@@ -41,15 +40,13 @@ export function BotaoSairInspetor() {
 
 export function FormLoginInspetor({ compacto }: { compacto?: boolean }) {
   const entrar = useServerFn(entrarInspetor);
-  const listar = useServerFn(listarInspetoresLogin);
-  const inspetores = useQuery({ queryKey: ["inspetores-login"], queryFn: () => listar({}) });
   const queryClient = useQueryClient();
-  const [inspetorId, setInspetorId] = useState("");
+  const [nome, setNome] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: async () => entrar({ data: { inspetorId, senha } }),
+    mutationFn: async () => entrar({ data: { nome, senha } }),
     onSuccess: async (res) => {
       if (res.ok) {
         setSenha("");
@@ -71,19 +68,14 @@ export function FormLoginInspetor({ compacto }: { compacto?: boolean }) {
           mutation.mutate();
         }}
       >
-        <select
+        <input
           className="control"
-          aria-label="Inspetor"
-          value={inspetorId}
-          onChange={(e) => setInspetorId(e.target.value)}
-        >
-          <option value="">Selecione o inspetor…</option>
-          {inspetores.data?.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.nome}
-            </option>
-          ))}
-        </select>
+          aria-label="Nome do inspetor"
+          placeholder="Nome do inspetor"
+          value={nome}
+          autoComplete="username"
+          onChange={(e) => setNome(e.target.value)}
+        />
         <input
           type="password"
           className="control"
@@ -92,7 +84,7 @@ export function FormLoginInspetor({ compacto }: { compacto?: boolean }) {
           autoComplete="current-password"
           onChange={(e) => setSenha(e.target.value)}
         />
-        <button className="btn-base btn-primary" disabled={mutation.isPending || !senha || !inspetorId}>
+        <button className="btn-base btn-primary" disabled={mutation.isPending || !senha || nome.trim().length < 3}>
           Entrar
         </button>
       </form>
@@ -117,7 +109,7 @@ export function PortaoInspetor({ children }: { children: ReactNode }) {
         <span className="chip">Área restrita</span>
         <h2 className="mt-3 text-xl font-bold">Acesso do inspetor</h2>
         <p className="mt-2 mb-5 text-sm text-muted-foreground">
-          Escolha seu nome e informe sua senha individual para continuar.
+          Informe seu nome e sua senha individual para continuar.
         </p>
         <FormLoginInspetor />
       </div>

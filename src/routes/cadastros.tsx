@@ -7,7 +7,7 @@ import { Pencil, Save } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { BotaoSairInspetor, PortaoInspetor } from "@/components/PortaoInspetor";
+import { BotaoSairInspetor, PortaoInspetor, usePortaoInspetor } from "@/components/PortaoInspetor";
 import {
   celulasQuery,
   escalasQuery,
@@ -244,6 +244,7 @@ function EscalaAtiva() {
 function Inspetores() {
   const listar = useServerFn(listarInspetores);
   const { data = [] } = useQuery({ queryKey: ["inspetores"], queryFn: () => listar({}) });
+  const { data: sessao } = usePortaoInspetor();
   const salvar = useServerFn(salvarInspetor);
   const trocar = useServerFn(trocarSenhaInspetor);
   const remover = useRemover();
@@ -274,22 +275,28 @@ function Inspetores() {
         {data.map((i) => (
           <li key={i.id} className="flex items-center gap-3 py-2 text-sm">
             <span className="mr-auto min-w-0 break-words">{i.nome}</span>
-            <EditarCadastro tabela="inspetores" item={i} />
-            <button
-              className="text-xs text-muted-foreground hover:text-accent"
-              onClick={() => {
-                const nova = prompt(`Nova senha para ${i.nome} (mín. 6 caracteres):`);
-                if (nova) rodar(() => trocar({ data: { id: i.id, senha: nova } }), "inspetores");
-              }}
-            >
-              Trocar senha
-            </button>
-            <button
-              className="text-xs text-muted-foreground hover:text-destructive"
-              onClick={() => confirm(`Remover "${i.nome}"?`) && rodar(() => remover("inspetores", i.id), "inspetores")}
-            >
-              Remover
-            </button>
+            {i.id === sessao?.id ? (
+              <>
+                <EditarCadastro tabela="inspetores" item={i} />
+                <button
+                  className="text-xs text-muted-foreground hover:text-accent"
+                  onClick={() => {
+                    const nova = prompt(`Nova senha para ${i.nome} (mín. 6 caracteres):`);
+                    if (nova) rodar(() => trocar({ data: { id: i.id, senha: nova } }), "inspetores");
+                  }}
+                >
+                  Trocar senha
+                </button>
+                <button
+                  className="text-xs text-muted-foreground hover:text-destructive"
+                  onClick={() => confirm(`Remover "${i.nome}"?`) && rodar(() => remover("inspetores", i.id), "inspetores")}
+                >
+                  Remover
+                </button>
+              </>
+            ) : (
+              <span className="text-xs text-muted-foreground">Gerenciado pelo próprio inspetor</span>
+            )}
           </li>
         ))}
       </ul>

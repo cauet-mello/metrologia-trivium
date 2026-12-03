@@ -4,6 +4,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 import type { Database } from "@/integrations/supabase/types";
+import { garantirContaPropria } from "@/lib/inspetor-acesso";
 
 type Evento = Database["public"]["Tables"]["alteracoes"]["Row"];
 
@@ -48,9 +49,14 @@ async function inspetorAtual() {
   return atual;
 }
 
-async function exigirInspetor(): Promise<string> {
+async function exigirInspetorAtual() {
   const atual = await inspetorAtual();
   if (!atual) throw new Error("Área restrita ao inspetor. Informe sua senha.");
+  return atual;
+}
+
+async function exigirInspetor(): Promise<string> {
+  const atual = await exigirInspetorAtual();
   return atual.nome;
 }
 
@@ -79,28 +85,20 @@ async function registrarAlteracao(
 
 export const statusInspetor = createServerFn({ method: "GET" }).handler(async () => {
   const atual = await inspetorAtual();
-  return { liberado: atual !== null, nome: atual?.nome ?? null };
-});
-
-export const listarInspetoresLogin = createServerFn({ method: "GET" }).handler(async () => {
-  const db = await admin();
-  const { data, error } = await db
-    .from("inspetores")
-    .select("id, nome")
-    .eq("ativo", true)
-    .order("nome");
-  if (error) throw new Error(error.message);
-  return data;
+  return { liberado: atual !== null, id: atual?.id ?? null, nome: atual?.nome ?? null };
 });
 
 export const entrarInspetor = createServerFn({ method: "POST" })
-  .inputValidator((data: { inspetorId: string; senha: string }) => data)
+  .inputValidator((input) => z.object({
+    nome: z.string().trim().min(3).max(200),
+    senha: z.string().min(1).max(200),
+  }).parse(input))
   .handler(async ({ data }) => {
     const db = await admin();
     const { data: insp } = await db
       .from("inspetores")
       .select("id, nome, senha_hash, ativo")
-      .eq("id", data.inspetorId)
+      .eq("nome", data.nome.toUpperCase())
       .maybeSingle();
     if (!insp || !insp.ativo || !senhaConfere(data.senha ?? "", insp.senha_hash))
       return { ok: false as const };
@@ -294,7 +292,11 @@ export const editarCadastro = createServerFn({ method: "POST" })
     z.object({ tabela: z.literal("inspetores"), id: z.string().uuid(), nome: z.string().trim().min(3).max(200) }),
   ]).parse(input))
   .handler(async ({ data }) => {
-    const quem = await exigirInspetor();
+    const atual = await exigirInspetorAtual();
+    if (data.tabela === "inspetores") {
+      garantirContaPropria(atual.id, data.id, "editar o nome de");
+    }
+    const quem = atual.nome;
     const db = await admin();
     const colunas = data.tabela === "modelos" ? "id, nome, codigo" : data.tabela === "celulas" ? "id, numero, nome" : "id, nome";
     const { data: anterior, error: leitura } = await db.from(data.tabela).select(colunas).eq("id", data.id).single();
@@ -320,7 +322,11 @@ export const removerItem = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data }) => {
-    const nome = await exigirInspetor();
+    const atual = await exigirInspetorAtual();
+    if (data.tabela === "inspetores") {
+      garantirContaPropria(atual.id, data.id, "remover");
+    }
+    const nome = atual.nome;
     const db = await admin();
     if (data.tabela === "inspetores") {
       const { count } = await db
@@ -361,10 +367,14 @@ export const salvarInspetor = createServerFn({ method: "POST" })
   });
 
 export const trocarSenhaInspetor = createServerFn({ method: "POST" })
-  .inputValidator((data: { id: string; senha: string }) => data)
+  .inputValidator((input) => z.object({
+    id: z.string().uuid(),
+    senha: z.string().min(6).max(200),
+  }).parse(input))
   .handler(async ({ data }) => {
-    const quem = await exigirInspetor();
-    if ((data.senha ?? "").length < 6) throw new Error("A senha precisa ter ao menos 6 caracteres.");
+    const atual = await exigirInspetorAtual();
+    garantirContaPropria(atual.id, data.id, "trocar a senha de");
+    const quem = atual.nome;
     const db = await admin();
     const { data: inspetor, error: leitura } = await db.from("inspetores").select("id, nome").eq("id", data.id).single();
     if (leitura || !inspetor) throw new Error("Inspetor não encontrado.");
