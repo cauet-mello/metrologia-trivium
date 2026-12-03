@@ -28,6 +28,7 @@ export type Database = {
           status_novo: string | null
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           anterior?: string | null
           created_at?: string
@@ -65,6 +66,7 @@ export type Database = {
           numero: number
           numero_informado: boolean
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -88,6 +90,7 @@ export type Database = {
           chave: string
           valor: string | null
         }
+        ComputedFields: never
         Insert: {
           chave: string
           valor?: string | null
@@ -107,6 +110,7 @@ export type Database = {
           inicio: string
           turno: string
         }
+        ComputedFields: never
         Insert: {
           celulas?: number[]
           escala: string
@@ -133,6 +137,7 @@ export type Database = {
           nome: string
           senha_hash: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -157,6 +162,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           codigo: number
@@ -179,6 +185,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -198,6 +205,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -231,6 +239,7 @@ export type Database = {
           status: string
           turno: string
         }
+        ComputedFields: never
         Insert: {
           atraso?: boolean
           atraso_confirmado?: boolean
@@ -275,6 +284,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -293,6 +303,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -326,6 +337,10 @@ export type Database = {
       lancar_ferrolho: {
         Args: { p_confirmado?: boolean; p_dados: Json }
         Returns: Json
+      }
+      mover_fila_ferrolho: {
+        Args: { p_fila: string; p_id: number; p_inspetor: string }
+        Returns: undefined
       }
     }
     Enums: {

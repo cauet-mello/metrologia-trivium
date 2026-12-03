@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { useSession } from "@tanstack/react-start/server";
+import { useSession as getServerSession } from "@tanstack/react-start/server";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
@@ -31,20 +31,26 @@ function senhaConfere(senha: string, hash: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-async function exigirInspetor(): Promise<string> {
-  const session = await useSession<InspetorSession>(sessionConfig());
-  if (!session.data.inspetorId || !session.data.nome)
-    throw new Error("Área restrita ao inspetor. Informe sua senha.");
+async function inspetorAtual() {
+  const session = await getServerSession<InspetorSession>(sessionConfig());
+  if (!session.data.inspetorId || !session.data.nome) return null;
   const db = await admin();
-  const { data: atual } = await db
+  const { data: atual, error } = await db
     .from("inspetores")
     .select("id, nome, ativo")
     .eq("id", session.data.inspetorId)
     .maybeSingle();
+  if (error) throw new Error("Não foi possível validar seu acesso. Tente novamente.");
   if (!atual || !atual.ativo) {
     await session.clear();
-    throw new Error("Área restrita ao inspetor. Informe sua senha.");
+    return null;
   }
+  return atual;
+}
+
+async function exigirInspetor(): Promise<string> {
+  const atual = await inspetorAtual();
+  if (!atual) throw new Error("Área restrita ao inspetor. Informe sua senha.");
   return atual.nome;
 }
 
@@ -72,8 +78,8 @@ async function registrarAlteracao(
 }
 
 export const statusInspetor = createServerFn({ method: "GET" }).handler(async () => {
-  const session = await useSession<InspetorSession>(sessionConfig());
-  return { liberado: !!session.data.inspetorId, nome: session.data.nome ?? null };
+  const atual = await inspetorAtual();
+  return { liberado: atual !== null, nome: atual?.nome ?? null };
 });
 
 export const listarInspetoresLogin = createServerFn({ method: "GET" }).handler(async () => {
@@ -98,13 +104,13 @@ export const entrarInspetor = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!insp || !insp.ativo || !senhaConfere(data.senha ?? "", insp.senha_hash))
       return { ok: false as const };
-    const session = await useSession<InspetorSession>(sessionConfig());
+    const session = await getServerSession<InspetorSession>(sessionConfig());
     await session.update({ inspetorId: insp.id, nome: insp.nome });
     return { ok: true as const };
   });
 
 export const sairInspetor = createServerFn({ method: "POST" }).handler(async () => {
-  const session = await useSession<InspetorSession>(sessionConfig());
+  const session = await getServerSession<InspetorSession>(sessionConfig());
   await session.clear();
   return { ok: true as const };
 });
@@ -125,16 +131,19 @@ export const fecharRegistro = createServerFn({ method: "POST" })
   });
 
 export const moverFila = createServerFn({ method: "POST" })
-  .inputValidator((data: { id: number; fila: "Zeiss 1" | "Zeiss 2"; anterior: string }) => {
-    if (data.fila !== "Zeiss 1" && data.fila !== "Zeiss 2") throw new Error("Fila inválida.");
-    return data;
-  })
+  .inputValidator((input) => z.object({
+    id: z.number().int().positive(),
+    fila: z.enum(["Zeiss 1", "Zeiss 2"]),
+  }).parse(input))
   .handler(async ({ data }) => {
     const nome = await exigirInspetor();
     const db = await admin();
-    const { error } = await db.from("registros").update({ fila: data.fila }).eq("id", data.id);
+    const { error } = await db.rpc("mover_fila_ferrolho", {
+      p_id: data.id,
+      p_fila: data.fila,
+      p_inspetor: nome,
+    });
     if (error) throw new Error(error.message);
-    await registrarAlteracao(nome, "Fila", data.id, data.anterior, data.fila);
     return { ok: true as const };
   });
 
@@ -299,7 +308,7 @@ export const editarCadastro = createServerFn({ method: "POST" })
     if (error) throw erroDuplicado(error, "Já existe um cadastro com esse nome, código ou número.");
     await registrarAlteracao(quem, `Edição em ${data.tabela}`, null, JSON.stringify(anterior), JSON.stringify(novo));
     if (data.tabela === "inspetores") {
-      const session = await useSession<InspetorSession>(sessionConfig());
+      const session = await getServerSession<InspetorSession>(sessionConfig());
       if (session.data.inspetorId === data.id) await session.update({ nome: data.nome.toUpperCase() });
     }
     return { ok: true as const };

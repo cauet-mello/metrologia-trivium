@@ -63,7 +63,7 @@ function Lista() {
   const moverFn = useServerFn(moverFila);
   const mover = useMutation({
     mutationFn: async (v: { id: number; fila: "Zeiss 1" | "Zeiss 2" }) =>
-      moverFn({ data: { ...v, anterior: v.fila === "Zeiss 1" ? "Zeiss 2" : "Zeiss 1" } }),
+      moverFn({ data: v }),
     onSuccess: async () => {
       setErro(null);
       await queryClient.invalidateQueries({ queryKey: ["registros"] });
@@ -261,11 +261,12 @@ function Lista() {
                   id={`atraso-${r.id}`}
                   type="checkbox"
                   className="size-4 accent-[var(--accent)]"
-                  checked={atraso[r.id] === true}
+                  checked={r.atraso || atraso[r.id] === true}
+                  disabled={r.atraso}
                   onChange={(e) => setAtraso({ ...atraso, [r.id]: e.target.checked })}
                 />
                 <span>
-                  <strong>Atraso</strong> — ferrolho inserido fora do horário de medição
+                  <strong>Atraso</strong> — {r.atraso ? "confirmado no lançamento" : "ferrolho inserido fora do horário de medição"}
                 </span>
               </label>
 

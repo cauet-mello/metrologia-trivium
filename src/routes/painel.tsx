@@ -53,7 +53,7 @@ function Painel() {
         setErroPlanilha("Entre novamente como inspetor para gerar a planilha.");
         return;
       }
-      exportarPlanilha(registros);
+      exportarPlanilha(registros, celulas.data ?? []);
     } catch {
       setErroPlanilha("Não foi possível verificar seu acesso. Tente novamente.");
     } finally {

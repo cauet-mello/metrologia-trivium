@@ -6,3 +6,7 @@
 - [x] Concluir células sem número (nome opcional no cadastro) — verificar pendências do agente de vínculos.
 - [x] Adicionar modo claro/escuro (escuro como padrão atual).
 - [x] Manter todos os registros sempre visíveis (painel abre com todos os dias; histórico sem limite de linhas).
+- [x] Revisar e corrigir hidratação do tema, paginação, células sem número e data da planilha.
+- [x] Revalidar sessões de inspetor e tornar a troca de fila auditável e atômica.
+- [x] Impedir lançamentos diretos sem validação, mantendo o formulário público.
+- [x] Testar regras, telas públicas e fluxos restritos após a revisão.
